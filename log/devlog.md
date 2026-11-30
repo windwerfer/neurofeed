@@ -276,3 +276,9 @@
 
 ## 2026-11-23 feedback-stack stage 1b
 - Layer music settings (folder, cutoff, invert, shuffle), speaker Volume dialog, per-layer volume only for groups with >1 layer; `volume.set`/`volume.get`; `Background::Music`. Engine not wired (shuffle, bg music, layer volumes, intro/end bell). Open: rfd file dialog, wasm check not run locally (target missing).
+
+## 2026-11-30: Feedback setup, stage 1c (branch feedback-compact)
+- Core: `layers.rs` (740 lines) split into `layers/{config,engine,mapping,patch,saved,text,tests}.rs`. New `EngineSettings` and `ChimeSettings` per layer (stored only), `sentence` / `chips` in `layers.list`, edited stacks remembered per protocol (lenient load), setting `show_all_details`. Fixed: a wide `audio.set` cutoff blocked every `layers.set` on the layer.
+- UI: `layer_card`, `layer_dialog` (modal / bottom sheet below 560 px), `layer_parts`, `layer_engine`, `layer_text` (en/de). `feedback_setup_tests.rs` clicks through the real view and session at phone and desktop widths.
+- Tests: core units, MCP (all fields, refusals, reopen, rollback, reset), CLI batch and schema, English UI texts = core texts.
+- Open: wiring to the engine and mixer (stage 2), screenshots (no display here), look and touch check on a phone.
