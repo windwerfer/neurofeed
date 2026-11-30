@@ -25,14 +25,19 @@ impl Session {
 
     /// Audio / guard slots → stack (after `audio.set` / `guard.set`).
     pub(super) fn layers_pull(&mut self) {
-        let caps = self.layer_caps();
         let st = &mut self.state;
-        layers::pull(&mut st.layers, &st.audio, st.feedback.guard, st.music_dir.as_deref(), caps);
+        layers::pull(&mut st.layers, &st.audio, st.feedback.guard, st.music_dir.as_deref(), &st.feedback.protocol);
     }
 
-    /// Re-seed from the selected protocol (`protocol.set`, `layers.reset`).
-    pub(super) fn layers_reseed(&mut self) {
-        self.state.reseed_layers();
+    /// Show the selected protocol's stack (`protocol.set`): the remembered
+    /// one, else the template.
+    pub(super) fn layers_load(&mut self) {
+        self.state.load_layers();
+    }
+
+    /// Drop the remembered stack of a deleted protocol.
+    pub(super) fn layers_forget(&mut self, id: &str) {
+        layers::forget(&mut self.state.saved_layers, id);
     }
 
     /// Mark a protocol as used (a session started with it).
@@ -49,7 +54,7 @@ impl Session {
         use crate::Command as C;
         let reply = match cmd {
             C::LayersAdd { kind, settings } => {
-                let cfg = settings.apply(&LayerConfig::default_of(kind)).map_err(bad)?;
+                let cfg = settings.apply(&LayerConfig::default_for(kind, &self.state.feedback.protocol)).map_err(bad)?;
                 let id = self.state.layers.add(cfg).map_err(bad)?;
                 json!({ "id": id })
             }
@@ -59,11 +64,15 @@ impl Session {
             }
             C::LayersSet { id, settings } => json!(self.state.layers.configure(id, &settings).map_err(bad)?),
             _ => {
-                self.layers_reseed();
-                json!({ "seeded_from": self.state.layers.seeded_from })
+                let id = self.state.feedback.protocol.id.clone();
+                self.layers_forget(&id);
+                self.state.reseed_layers();
+                self.layers_push();
+                return Ok(json!({ "seeded_from": self.state.layers.seeded_from }));
             }
         };
         self.layers_push();
+        layers::remember(&mut self.state.saved_layers, &self.state.layers);
         Ok(reply)
     }
 }
@@ -73,7 +82,14 @@ pub fn list(s: &crate::AppState) -> Reply {
     let sections: Vec<_> = LayerKind::ALL
         .iter()
         .map(|k| {
-            let layers: Vec<_> = s.layers.of_kind(*k).map(|l| json!({ "id": l.id, "layer": l, "summary": l.config.summary() })).collect();
+            let layers: Vec<_> = s
+                .layers
+                .of_kind(*k)
+                .map(|l| {
+                    let c = &l.config;
+                    json!({ "id": l.id, "layer": l, "summary": c.summary(), "sentence": c.sentence(), "chips": c.chips() })
+                })
+                .collect();
             json!({ "kind": k, "label": k.label(), "layers": layers, "can_add": s.layers.count(*k) < layers::MAX_PER_KIND })
         })
         .collect();

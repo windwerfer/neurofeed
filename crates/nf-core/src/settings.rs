@@ -86,6 +86,8 @@ pub struct UserSettings {
     /// off; Settings turns it back on). UI only: `history.delete` still
     /// needs its own explicit `confirm: true`.
     pub confirm_discard: bool,
+    /// Session setup: show every layer setting on the cards instead of chips.
+    pub show_all_details: bool,
 }
 
 fn default_athena_preset() -> String {
@@ -121,6 +123,7 @@ impl Default for UserSettings {
             language: Language::Auto,
             perf_overlay: false,
             confirm_discard: true,
+            show_all_details: false,
         }
     }
 }
@@ -160,6 +163,9 @@ pub struct SettingsPatch {
     pub perf_overlay: Option<bool>,
     #[serde(default)]
     pub confirm_discard: Option<bool>,
+    /// Session setup: every layer setting on the cards instead of chips.
+    #[serde(default)]
+    pub show_all_details: Option<bool>,
 }
 
 /// Apply `p` to `s`, validating first (nothing changes on error).
@@ -222,6 +228,9 @@ pub fn apply(s: &mut UserSettings, p: &SettingsPatch) -> Result<(), String> {
     if let Some(v) = p.confirm_discard {
         s.confirm_discard = v;
     }
+    if let Some(v) = p.show_all_details {
+        s.show_all_details = v;
+    }
     Ok(())
 }
 
@@ -278,6 +287,9 @@ pub struct Persisted {
     /// Recently started protocols, newest first.
     #[serde(default)]
     pub recent_protocols: Vec<String>,
+    /// Edited layer stacks by protocol id; unreadable entries are dropped.
+    #[serde(default, deserialize_with = "crate::layers::lenient")]
+    pub layer_stacks: crate::layers::SavedStacks,
 }
 
 impl Default for Persisted {
@@ -313,6 +325,7 @@ impl Persisted {
             movement_range: s.monitors.movement.range,
             overview: s.monitors.overview.clone(),
             recent_protocols: s.recent_protocols.clone(),
+            layer_stacks: s.saved_layers.clone(),
         }
     }
 
@@ -346,7 +359,8 @@ impl Persisted {
         s.monitors.movement.range = self.movement_range;
         s.monitors.overview = self.overview.into_iter().filter(|(k, _)| k.overview().is_some()).collect();
         s.recent_protocols = self.recent_protocols.into_iter().take(crate::layers::RECENT_KEPT).collect();
-        s.reseed_layers();
+        s.saved_layers = self.layer_stacks;
+        s.load_layers();
     }
 }
 

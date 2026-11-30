@@ -1,7 +1,8 @@
 //! The session's layer stack: what sounds and guards during a session.
 //!
 //! A protocol is only the *template* that seeds the stack ([`LayerStack::seed`]);
-//! every edit afterwards belongs to the session. The stack is always sorted
+//! an edited stack is remembered per protocol ([`SavedStacks`]) until
+//! `layers.reset`. The stack is always sorted
 //! Background → Feedback → Guardrail (new layers slot into their section, in
 //! insertion order), each kind may appear several times, and a kind with no
 //! layer is simply absent.
@@ -17,19 +18,28 @@
 //! layer's own `volume` (0..=1, default 1) is relative inside its group and is
 //! only shown when the group has several layers ([`LayerStack::shows_volume`]).
 //! The engine does not apply the per-layer volume yet.
+//!
+//! Chime settings and [`EngineSettings`] are stored per layer only; the mixer
+//! and the feedback engine do not read them yet.
 
 mod config;
+mod engine;
 mod mapping;
 mod patch;
+mod saved;
 #[cfg(test)]
 mod tests;
+mod text;
 
-pub use config::{LayerConfig, MusicSettings};
+pub use config::{ChimeRepeat, ChimeSettings, ChimeTone, LayerConfig, MusicSettings};
+pub use engine::{Baseline, EngineSettings, Measure, Trigger};
 pub use mapping::{pull, push, Caps};
 pub use patch::LayerPatch;
+pub use saved::{forget, lenient, remember, SavedStacks, MAX_SAVED};
+pub use text::Chips;
 
 use mapping::music_of;
-use nf_audio::{AudioSettings, Background, RewardOutput};
+use nf_audio::{AudioSettings, Background};
 use nf_feedback::Protocol;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -93,10 +103,17 @@ impl LayerStack {
                 binaural: audio.binaural,
                 volume: 1.0,
                 music: music_of(audio, music_dir),
+                chime: ChimeSettings::default(),
+                engine: EngineSettings::for_layer(LayerKind::Feedback, p),
             });
         }
         if p.guard.is_some() && guard {
-            s.insert(LayerConfig::Guardrail { sound: audio.guard, volume: 1.0 });
+            s.insert(LayerConfig::Guardrail {
+                sound: audio.guard,
+                volume: 1.0,
+                chime: ChimeSettings::guardrail(),
+                engine: EngineSettings::for_layer(LayerKind::Guardrail, p),
+            });
         }
         s
     }

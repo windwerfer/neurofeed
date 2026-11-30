@@ -59,20 +59,22 @@ pub fn push(stack: &LayerStack, audio: &mut AudioSettings, guard: &mut bool, mus
 
 /// Engine slots → stack (after `audio.set` / `guard.set`), so the old path and
 /// the layers never disagree. Idempotent: `push` after `pull` changes nothing.
-/// The first layer keeps its own volume and shuffle flag.
-pub fn pull(stack: &mut LayerStack, audio: &AudioSettings, guard: bool, music_dir: Option<&str>, caps: Caps) {
+/// The first layer keeps its own volume, shuffle flag, chime and engine
+/// settings; a layer created here gets the defaults of protocol `p`.
+pub fn pull(stack: &mut LayerStack, audio: &AudioSettings, guard: bool, music_dir: Option<&str>, p: &Protocol) {
+    let caps = Caps::of(p);
+    let first = |s: &LayerStack, k: LayerKind| s.primary(k).map_or_else(|| LayerConfig::default_for(k, p), |l| l.config.clone());
     if audio.background == Background::None {
         stack.remove_kind(LayerKind::Background);
     } else {
-        let mut cfg =
-            stack.primary(LayerKind::Background).map_or_else(|| LayerConfig::default_of(LayerKind::Background), |l| l.config.clone());
+        let mut cfg = first(stack, LayerKind::Background);
         if let LayerConfig::Background { sound, .. } = &mut cfg {
             *sound = audio.background;
         }
         stack.set_primary(cfg);
     }
     if !caps.guard_only && (audio.reward != RewardOutput::None || stack.primary(LayerKind::Feedback).is_some()) {
-        let mut cfg = stack.primary(LayerKind::Feedback).map_or_else(|| LayerConfig::default_of(LayerKind::Feedback), |l| l.config.clone());
+        let mut cfg = first(stack, LayerKind::Feedback);
         if let LayerConfig::Feedback { output, binaural, music, .. } = &mut cfg {
             (*output, *binaural) = (audio.reward, audio.binaural);
             let shuffle = music.shuffle;
@@ -83,8 +85,7 @@ pub fn pull(stack: &mut LayerStack, audio: &AudioSettings, guard: bool, music_di
     if caps.guard && !guard {
         stack.remove_kind(LayerKind::Guardrail);
     } else if caps.guard {
-        let mut cfg =
-            stack.primary(LayerKind::Guardrail).map_or_else(|| LayerConfig::default_of(LayerKind::Guardrail), |l| l.config.clone());
+        let mut cfg = first(stack, LayerKind::Guardrail);
         if let LayerConfig::Guardrail { sound, .. } = &mut cfg {
             *sound = audio.guard;
         }

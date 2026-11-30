@@ -1,6 +1,6 @@
 use super::config::folder_name;
 use super::*;
-use nf_audio::{BinauralPreset, GuardSound};
+use nf_audio::{BinauralPreset, GuardSound, RewardOutput};
 
 fn kinds(s: &LayerStack) -> Vec<LayerKind> {
     s.layers().iter().map(|l| l.config.kind()).collect()
@@ -89,6 +89,8 @@ fn first_layer_drives_the_engine_slots() {
             binaural: BinauralPreset::DeepSleep,
             volume: 0.3,
             music: MusicSettings::default(),
+            chime: ChimeSettings::default(),
+            engine: EngineSettings::default(),
         })
         .unwrap();
     push(&s, &mut audio, &mut guard, &mut dir, caps);
@@ -112,16 +114,18 @@ fn engine_changes_pull_into_the_stack_and_round_trip() {
     let mut s = LayerStack::seed(&g, &audio, false, None);
     audio.background = Background::None;
     audio.guard = GuardSound::Alarm;
-    pull(&mut s, &audio, true, None, caps);
+    pull(&mut s, &audio, true, None, &g);
     assert_eq!(s.count(LayerKind::Background), 0);
     assert_eq!(
         s.primary(LayerKind::Guardrail).map(|l| l.config.clone()),
-        Some(LayerConfig::Guardrail { sound: GuardSound::Alarm, volume: 1.0 })
+        LayerPatch { guard_sound: Some(GuardSound::Alarm), ..Default::default() }
+            .apply(&LayerConfig::default_for(LayerKind::Guardrail, &g))
+            .ok()
     );
     let (mut a2, mut g2) = (audio, true);
     push(&s, &mut a2, &mut g2, &mut None, caps);
     assert_eq!((a2, g2), (audio, true), "push after pull changes nothing");
-    pull(&mut s, &audio, false, None, caps);
+    pull(&mut s, &audio, false, None, &g);
     assert_eq!(s.count(LayerKind::Guardrail), 0);
 }
 
@@ -230,7 +234,7 @@ fn music_settings_map_onto_the_engine_slot_and_back() {
     assert_eq!((audio.reward, audio.music_min_hz, audio.music_invert), (RewardOutput::Music, 400.0, true));
     assert_eq!(dir.as_deref(), Some("/m/x"));
     audio.music_max_hz = 6000.0;
-    pull(&mut s, &audio, guard, dir.as_deref(), caps);
+    pull(&mut s, &audio, guard, dir.as_deref(), &g);
     let m = s.get(id).unwrap().config.music().unwrap().clone();
     assert_eq!((m.max_hz, m.shuffle, m.folder.as_deref()), (6000.0, true, Some("/m/x")), "shuffle is layer-only and survives");
 }
@@ -246,6 +250,6 @@ fn group_volumes_are_not_overwritten_by_layer_volumes() {
     s.configure(id, &LayerPatch { volume: Some(0.5), ..Default::default() }).unwrap();
     push(&s, &mut audio, &mut guard, &mut dir, caps);
     assert_eq!(audio.feedback, 0.3);
-    pull(&mut s, &audio, guard, None, caps);
+    pull(&mut s, &audio, guard, None, &g);
     assert_eq!(s.get(id).unwrap().config.volume(), 0.5);
 }
