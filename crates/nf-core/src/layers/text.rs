@@ -49,7 +49,7 @@ fn guard(s: GuardSound) -> &'static str {
         GuardSound::SoftBowl => "Soft bowl",
         GuardSound::Chime => "Chime",
         GuardSound::Cough => "Cough",
-        GuardSound::Alarm => "Alarm (ramps up)",
+        GuardSound::Alarm => "Alarm",
         GuardSound::None => "None",
     }
 }

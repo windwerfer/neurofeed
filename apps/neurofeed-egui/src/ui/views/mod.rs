@@ -9,7 +9,12 @@ mod heart;
 pub(crate) mod histogram;
 mod history;
 mod import;
+mod layer_card;
+mod layer_dialog;
+mod layer_engine;
 mod layer_music;
+mod layer_parts;
+mod layer_text;
 /// egui temp-data key mirroring the gesture-markers setting.
 pub const MARKS_ID: &str = "nf_gesture_markers";
 

@@ -1,5 +1,6 @@
-//! Music settings inside a layer tile: folder (path + track count), the
-//! two-handle cutoff slider, "Invert mapping" and "Shuffle track order".
+//! Music controls of a layer: the folder (path + track count, Sound panel)
+//! and the two-handle cutoff slider, "Invert mapping" and "Shuffle track
+//! order" (Sound settings panel).
 //! Every change is one `layers.set`; nothing here touches the core directly.
 
 use egui::{Sense, Stroke, Vec2};
@@ -13,10 +14,8 @@ fn patch(out: &mut Vec<Command>, id: u32, settings: LayerPatch) {
     out.push(Command::LayersSet { id, settings });
 }
 
-/// The music block of an expanded layer tile.
-pub(super) fn show(ui: &mut egui::Ui, l: &Layer, m: &MusicSettings, out: &mut Vec<Command>) {
-    ui.add_space(4.0);
-    folder_row(ui, l.id, m, out);
+/// Low-pass range, invert and shuffle.
+pub(super) fn filter(ui: &mut egui::Ui, l: &Layer, m: &MusicSettings, out: &mut Vec<Command>) {
     ui.label(t!("layer-music-cutoff"));
     if let Some((lo, hi)) = range_slider(ui, ("layer_cutoff", l.id), (m.min_hz, m.max_hz)) {
         patch(out, l.id, LayerPatch { music_min_hz: Some(lo), music_max_hz: Some(hi), ..Default::default() });
@@ -30,7 +29,8 @@ pub(super) fn show(ui: &mut egui::Ui, l: &Layer, m: &MusicSettings, out: &mut Ve
     }
 }
 
-fn folder_row(ui: &mut egui::Ui, id: u32, m: &MusicSettings, out: &mut Vec<Command>) {
+/// Folder path with Load / Clear and the track count.
+pub(super) fn folder_row(ui: &mut egui::Ui, id: u32, m: &MusicSettings, out: &mut Vec<Command>) {
     if cfg!(target_arch = "wasm32") {
         ui.weak(t!("sound-music-needs-the-desktop-app"));
         return;

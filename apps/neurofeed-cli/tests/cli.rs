@@ -80,7 +80,7 @@ fn layer_engine_settings_and_show_all_details() {
     let r = json_out(&o)["results"].clone();
     let guardrails = r[1]["sections"][2]["layers"].as_array().expect("layers").clone();
     let added = guardrails.iter().find(|l| l["id"] == r[0]["id"]).expect("added layer");
-    assert_eq!(added["sentence"], "Alarm (ramps up) when beta is too high for 4 s");
+    assert_eq!(added["sentence"], "Alarm when beta is too high for 4 s");
     assert_eq!(r[3]["user"]["show_all_details"], true);
     let schema = json_out(&cli(&["describe", "layers.set"], None)).to_string();
     for field in ["engine_channels", "engine_threshold_auto", "engine_baseline", "chime_repeat"] {
