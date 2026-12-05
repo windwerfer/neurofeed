@@ -3,7 +3,7 @@
 //! command that does not exist.
 
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
@@ -72,16 +72,16 @@ fn batch_file_stdin_and_rollback() {
 }
 
 #[test]
-fn layer_engine_settings_and_show_all_details() {
+fn layer_engine_settings_show_all_details_and_advanced_setup() {
     let steps = r#"[{"id":"layers.add","params":{"kind":"guardrail","settings":{"guard_sound":"alarm","engine_measure":"beta","engine_hold_s":4}}},
-        {"id":"layers.list"},{"id":"settings.set","params":{"show_all_details":true}},{"id":"settings.get"}]"#;
+        {"id":"layers.list"},{"id":"settings.set","params":{"show_all_details":true,"advanced_setup":true}},{"id":"settings.get"}]"#;
     let o = cli(&["batch", "-"], Some(steps));
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let r = json_out(&o)["results"].clone();
     let guardrails = r[1]["sections"][2]["layers"].as_array().expect("layers").clone();
     let added = guardrails.iter().find(|l| l["id"] == r[0]["id"]).expect("added layer");
     assert_eq!(added["sentence"], "Alarm when beta is too high for 4 s");
-    assert_eq!(r[3]["user"]["show_all_details"], true);
+    assert_eq!((&r[3]["user"]["show_all_details"], &r[3]["user"]["advanced_setup"]), (&json!(true), &json!(true)));
     let schema = json_out(&cli(&["describe", "layers.set"], None)).to_string();
     for field in ["engine_channels", "engine_threshold_auto", "engine_baseline", "chime_repeat"] {
         assert!(schema.contains(field), "{field} is not in the schema");

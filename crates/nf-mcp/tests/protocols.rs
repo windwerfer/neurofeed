@@ -296,17 +296,39 @@ fn edited_layers_are_remembered_per_protocol_until_reset() {
 }
 
 #[test]
-fn show_all_details_persists_and_is_off_by_default() {
+fn show_all_details_and_advanced_setup_persist_and_are_off_by_default() {
     let path = std::env::temp_dir().join(format!("nf-details-{}.sqlite", std::process::id()));
     std::fs::remove_file(&path).ok();
     let open = || NfMcp::new(Session::new().with_store(Box::new(nf_store::SqliteStore::open(&path).unwrap())), ClockMode::Manual);
-    let shown = |s: &NfMcp| run(s, "settings.get", Value::Null)["user"]["show_all_details"].clone();
+    let user = |s: &NfMcp| {
+        let u = run(s, "settings.get", Value::Null)["user"].clone();
+        (u["show_all_details"].clone(), u["advanced_setup"].clone())
+    };
     let s = open();
-    assert_eq!(shown(&s), false);
-    run(&s, "settings.set", json!({ "show_all_details": true }));
+    assert_eq!(user(&s), (json!(false), json!(false)));
+    run(&s, "settings.set", json!({ "show_all_details": true, "advanced_setup": true }));
     drop(s);
-    assert_eq!(shown(&open()), true);
+    let s = open();
+    assert_eq!(user(&s), (json!(true), json!(true)));
+    run(&s, "settings.set", json!({ "advanced_setup": false }));
+    drop(s);
+    assert_eq!(user(&open()), (json!(true), json!(false)), "each is its own setting");
     std::fs::remove_file(path).ok();
+}
+
+#[test]
+fn engine_and_protocol_stay_settable_with_advanced_off() {
+    let s = NfMcp::new(Session::new(), ClockMode::Manual);
+    run(&s, "settings.set", json!({ "advanced_setup": false, "show_all_details": true }));
+    run(&s, "protocol.set", json!({ "id": "openMonitor" }));
+    run(&s, "protocol.set", json!({ "id": "alertOpen" }));
+    assert_eq!(run(&s, "protocol.get", Value::Null)["id"], "alertOpen");
+    let id = json!(sections(&s)[1].1[0]);
+    run(&s, "layers.set", json!({ "id": id, "settings": { "engine_measure": "theta", "engine_trigger": "below" } }));
+    let l = layer(&s, &id);
+    assert_eq!((&l["layer"]["engine"]["measure"], &l["chips"]["engine"]), (&json!("theta"), &json!("Theta · at once")));
+    let added = run(&s, "layers.add", json!({ "kind": "guardrail", "settings": { "engine_measure": "delta" } }));
+    assert_eq!(layer(&s, &added["id"])["layer"]["engine"]["measure"], "delta");
 }
 
 #[test]
