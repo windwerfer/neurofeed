@@ -311,6 +311,28 @@ and a double-click returns to Follow.
 Contract: [.ai/contracts/i18n.md](../.ai/contracts/i18n.md). Contract:
 [.ai/contracts/ui-layout.md](../.ai/contracts/ui-layout.md).
 
+### Session layers
+
+`layers.list` returns the session's layers with a plain `sentence` and the
+`chips` of each card. `layers.set {"id":2,"settings":{...}}` changes one layer
+(`layers.add` takes the same `settings`):
+
+| Fields | Layers | Used in sessions |
+|---|---|---|
+| `sound` / `output`, `binaural` / `guard_sound` | background / feedback / guardrail | first layer of each kind (background `music` is silent) |
+| `music_folder`, `music_min_hz`, `music_max_hz`, `music_invert` | background, feedback | first feedback layer |
+| `volume`, `music_shuffle` | all / background, feedback | stored only |
+| `chime_tone`, `chime_repeat` | feedback, guardrail | stored only |
+| `engine_measure`, `engine_channels`, `engine_trigger`, `engine_threshold_auto`, `engine_threshold_percentile`, `engine_hold_s`, `engine_smoothing_s`, `engine_baseline` | feedback, guardrail | stored only |
+
+"Stored only" means saved but without effect on a session yet; the `sentence`
+describes the saved setup. Edits are remembered per protocol until
+`layers.reset`. `settings.set {"advanced_setup":true}` turns on the setup
+screen's Advanced mode (Engine chip and dialog, "Show all details"; off by
+default). `settings.set {"show_all_details":true}` then shows every setting
+on the cards instead of chips. Both only change the UI: commands set every
+field (`engine_*`, `protocol.set`) whatever they say.
+
 ### HR + SpO2 (optics)
 
 Muse 2 / Muse S Classic (and `sim:muse`, `sim:muse2`, `sim:muse_s`) stream

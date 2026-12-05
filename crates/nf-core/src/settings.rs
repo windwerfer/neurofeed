@@ -86,6 +86,20 @@ pub struct UserSettings {
     /// off; Settings turns it back on). UI only: `history.delete` still
     /// needs its own explicit `confirm: true`.
     pub confirm_discard: bool,
+    /// Session setup: show every layer setting on the cards instead of chips.
+    /// Takes effect only with `advanced_setup` (see [`UserSettings::all_details_shown`]).
+    pub show_all_details: bool,
+    /// Session setup: Advanced mode (Engine chip and dialog, "Show all
+    /// details"). Off = the protocol decides the engine, shown read-only.
+    /// UI only: commands, MCP and the CLI set every field either way.
+    pub advanced_setup: bool,
+}
+
+impl UserSettings {
+    /// "Show all details" is in effect: only inside Advanced mode.
+    pub fn all_details_shown(&self) -> bool {
+        self.advanced_setup && self.show_all_details
+    }
 }
 
 fn default_athena_preset() -> String {
@@ -121,6 +135,8 @@ impl Default for UserSettings {
             language: Language::Auto,
             perf_overlay: false,
             confirm_discard: true,
+            show_all_details: false,
+            advanced_setup: false,
         }
     }
 }
@@ -160,6 +176,12 @@ pub struct SettingsPatch {
     pub perf_overlay: Option<bool>,
     #[serde(default)]
     pub confirm_discard: Option<bool>,
+    /// Session setup: every layer setting on the cards instead of chips.
+    #[serde(default)]
+    pub show_all_details: Option<bool>,
+    /// Session setup: Advanced mode (Engine chip and dialog, "Show all details").
+    #[serde(default)]
+    pub advanced_setup: Option<bool>,
 }
 
 /// Apply `p` to `s`, validating first (nothing changes on error).
@@ -222,6 +244,12 @@ pub fn apply(s: &mut UserSettings, p: &SettingsPatch) -> Result<(), String> {
     if let Some(v) = p.confirm_discard {
         s.confirm_discard = v;
     }
+    if let Some(v) = p.show_all_details {
+        s.show_all_details = v;
+    }
+    if let Some(v) = p.advanced_setup {
+        s.advanced_setup = v;
+    }
     Ok(())
 }
 
@@ -278,6 +306,9 @@ pub struct Persisted {
     /// Recently started protocols, newest first.
     #[serde(default)]
     pub recent_protocols: Vec<String>,
+    /// Edited layer stacks by protocol id; unreadable entries are dropped.
+    #[serde(default, deserialize_with = "crate::layers::lenient")]
+    pub layer_stacks: crate::layers::SavedStacks,
 }
 
 impl Default for Persisted {
@@ -313,6 +344,7 @@ impl Persisted {
             movement_range: s.monitors.movement.range,
             overview: s.monitors.overview.clone(),
             recent_protocols: s.recent_protocols.clone(),
+            layer_stacks: s.saved_layers.clone(),
         }
     }
 
@@ -346,62 +378,10 @@ impl Persisted {
         s.monitors.movement.range = self.movement_range;
         s.monitors.overview = self.overview.into_iter().filter(|(k, _)| k.overview().is_some()).collect();
         s.recent_protocols = self.recent_protocols.into_iter().take(crate::layers::RECENT_KEPT).collect();
-        s.reseed_layers();
+        s.saved_layers = self.layer_stacks;
+        s.load_layers();
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn subject_is_validated_before_anything_changes() {
-        let mut s = UserSettings::default();
-        let bad = SettingsPatch { appearance: Some(Appearance::Light), subject: Some("a/b".into()), ..Default::default() };
-        assert!(apply(&mut s, &bad).is_err());
-        assert_eq!((s.appearance, s.appearance_chosen), (Appearance::System, false));
-        apply(&mut s, &SettingsPatch { subject: Some("  p-07 ".into()), ..Default::default() }).unwrap();
-        assert_eq!(s.subject, "p-07");
-        assert!(!s.appearance_chosen, "other settings do not count as an appearance choice");
-    }
-
-    #[test]
-    fn persisted_round_trips_and_tolerates_missing_fields() {
-        let p: Persisted = serde_json::from_str(r#"{"user":{"subject":"x"}}"#).unwrap();
-        assert_eq!((p.user.subject.as_str(), p.user.appearance), ("x", Appearance::System));
-        let j = serde_json::to_string(&p).unwrap();
-        assert_eq!(serde_json::from_str::<Persisted>(&j).unwrap(), p);
-    }
-
-    fn restored(doc: &str) -> crate::AppState {
-        let mut st = crate::AppState::default();
-        serde_json::from_str::<Persisted>(doc).unwrap().restore(&mut st);
-        st
-    }
-
-    #[test]
-    fn default_appearance_follows_the_os() {
-        assert_eq!(UserSettings::default().appearance, Appearance::System);
-        assert_eq!(crate::AppState::default().settings.appearance, Appearance::System);
-    }
-
-    #[test]
-    fn old_docs_with_the_dark_default_migrate_to_system() {
-        // Saved by <= 0.64.2: `dark` was the default and always written.
-        let st = restored(r#"{"user":{"appearance":"dark","subject":"p07"}}"#);
-        assert_eq!((st.settings.appearance, st.settings.subject.as_str()), (Appearance::System, "p07"));
-        assert_eq!(restored(r#"{"user":{"appearance":"light"}}"#).settings.appearance, Appearance::System);
-    }
-
-    #[test]
-    fn an_explicit_choice_overrides_and_persists() {
-        for a in [Appearance::Dark, Appearance::Light, Appearance::System] {
-            let mut st = crate::AppState::default();
-            apply(&mut st.settings, &SettingsPatch { appearance: Some(a), ..Default::default() }).unwrap();
-            assert!(st.settings.appearance_chosen);
-            let doc = serde_json::to_string(&Persisted::of(&st)).unwrap();
-            let back = restored(&doc);
-            assert_eq!((back.settings.appearance, back.settings.appearance_chosen), (a, true), "{doc}");
-        }
-    }
-}
+mod tests;

@@ -403,7 +403,8 @@ impl Session {
             self.state.feedback.protocol = d.protocol;
         }
         self.recent_forget(id);
-        self.layers_reseed();
+        self.layers_forget(id);
+        self.layers_load();
         self.persist_protocols()
     }
 
@@ -1661,7 +1662,7 @@ impl Session {
                 }
                 fb.protocol = p;
                 fb.summary = None;
-                self.layers_reseed();
+                self.layers_load();
             }
             Command::FeedbackStart { minutes, wall_clock_unix_ms } => {
                 check_wall_clock(wall_clock_unix_ms)?; // before anything changes

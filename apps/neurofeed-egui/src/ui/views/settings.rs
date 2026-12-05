@@ -58,6 +58,9 @@ const CARDS: &[(Section, &str, &str, CardFn)] = &[
     (Section::Devices, "Mains notch", "notch 50 60 hz mains power line filter", |ui, s, o, _| mains(ui, s, o)),
     (Section::Training, "Band Stability", "stability window difficulty steadier", |ui, s, o, _| stability(ui, s, o)),
     (Section::Training, "Calibration", "calibration staged simple artifacts eyes open baseline", |ui, s, o, _| calibration(ui, s, o)),
+    (Section::Training, "Session setup", "session setup layers details chips simple expert advanced engine show all", |ui, s, o, _| {
+        session_setup(ui, s, o)
+    }),
     (Section::Training, "Protocols", "protocol builder custom new edit", |ui, s, o, _| protocols(ui, s, o)),
     (Section::Ai, "AI sleep guard", "spur cbramod reve model sleep drowsiness import download scorer threshold", |ui, s, o, _| {
         super::ai::show(ui, s, o)
@@ -269,6 +272,15 @@ fn calibration(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>) {
         set(out, SettingsPatch { always_staged: Some(on), ..Default::default() });
     }
     ui.weak(t!("settings-always-staged-help", s = nf_core::nf_feedback::BASELINE_VALID_S));
+}
+
+fn session_setup(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>) {
+    super::feedback_setup::advanced_checkbox(ui, session, out);
+    ui.weak(t!("layer-advanced-about"));
+    if session.state().settings.advanced_setup {
+        super::feedback_setup::show_all_checkbox(ui, session, out);
+        ui.weak(t!("layer-show-all-about"));
+    }
 }
 
 fn storage(ui: &mut egui::Ui, session: &Session, shell: &mut crate::ui::Shell) {

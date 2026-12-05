@@ -166,6 +166,8 @@ pub struct AppState {
     pub audio: nf_audio::AudioSettings,
     /// The session's layer stack (seeded by the protocol, then the session's own).
     pub layers: crate::layers::LayerStack,
+    /// Edited stacks by protocol id (persisted; `layers.reset` drops one).
+    pub saved_layers: crate::layers::SavedStacks,
     /// The session setup screen is open (a protocol tile was chosen).
     pub feedback_setup: bool,
     /// Protocol ids, most recently started first (persisted).
@@ -220,6 +222,19 @@ impl AppState {
         self.layers = crate::layers::LayerStack::seed(&self.feedback.protocol, &self.audio, self.feedback.guard, self.music_dir.as_deref());
     }
 
+    /// The remembered stack of the selected protocol, else a fresh one. What
+    /// the engine slots carry (first sounds, guard) still follows the slots.
+    pub fn load_layers(&mut self) {
+        let p = &self.feedback.protocol;
+        match self.saved_layers.get(&p.id).cloned() {
+            Some(mut s) => {
+                crate::layers::pull(&mut s, &self.audio, self.feedback.guard, self.music_dir.as_deref(), p);
+                self.layers = s;
+            }
+            None => self.reseed_layers(),
+        }
+    }
+
     fn bare() -> Self {
         Self {
             view: View::Bands,
@@ -235,6 +250,7 @@ impl AppState {
             feedback: crate::feedback::Trainer::default(),
             audio: nf_audio::AudioSettings::default(),
             layers: crate::layers::LayerStack::default(),
+            saved_layers: crate::layers::SavedStacks::new(),
             feedback_setup: false,
             recent_protocols: Vec::new(),
             streaming: crate::streaming::StreamState::default(),
