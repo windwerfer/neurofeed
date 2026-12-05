@@ -42,7 +42,7 @@ jobs:
       # build the tagged source and upload to an existing release.
       checkout: ${{ steps.v.outputs.checkout }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # tags for scripts/version.sh
       - id: v
@@ -80,11 +80,11 @@ jobs:
     # Oldest supported hosted runner: the binary needs glibc >= 2.35.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.meta.outputs.checkout }}" }
       # Script lives on main; a workflow_dispatch that builds a tagged commit
       # (e.g. 0.64.0) would otherwise 127 because the tag predates the file.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .ci-workflow
@@ -111,7 +111,7 @@ jobs:
       volumes:
         - flatpak-store:/var/lib/flatpak
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, ref: "${{ needs.meta.outputs.checkout }}" }
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Offline cargo sources + metainfo release entry
@@ -134,7 +134,7 @@ jobs:
       # Secrets/vars are unavailable to `if:` directly; true only when SignPath is fully configured.
       SIGNPATH_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_POLICY_SLUG != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.meta.outputs.checkout }}" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain set via with:
         with: { toolchain: "${{ env.RUST_VERSION }}", targets: x86_64-pc-windows-msvc }
@@ -214,7 +214,7 @@ jobs:
     # time ("macos-14-arm64-us-default is not supported").
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.meta.outputs.checkout }}" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain set via with:
         with: { toolchain: "${{ env.RUST_VERSION }}", targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
@@ -226,7 +226,7 @@ jobs:
     needs: meta
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.meta.outputs.checkout }}" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain set via with:
         with: { toolchain: "${{ env.RUST_VERSION }}", targets: wasm32-unknown-unknown }
