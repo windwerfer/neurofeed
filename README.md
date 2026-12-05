@@ -106,11 +106,11 @@ Streaming → enable, set IP/port/prefix. Messages `<prefix>/eeg|ppg|imu|bands` 
 
 [GitHub CodeQL](https://codeql.github.com/) code scanning (`.github/workflows/codeql.yml`) runs as a second, separate check on every push to `main`, on pull requests that target `main`, and weekly. It analyzes the Rust, Python and Java sources and the GitHub Actions workflows (Kotlin is not analyzed without a full Gradle build, and Dart is not supported by CodeQL). Results are in the repo's **Security › Code scanning** tab.
 
-CI also runs `cargo deny check advisories bans licenses sources` on the Rust dependency tree (`.github/workflows/rust-ci.yml`), and third-party (non-`actions/*`) GitHub Actions in the workflows are pinned to commit SHAs.
+CI also runs `cargo deny check advisories bans licenses sources` on the Rust dependency tree (`.github/workflows/rust-ci.yml`), third-party (non-`actions/*`) GitHub Actions in the workflows are pinned to commit SHAs, and Dependabot (`.github/dependabot.yml`) proposes weekly updates for Cargo, GitHub Actions and Gradle dependencies.
 
 This is static analysis only. It catches some classes of problems and misses others; it is not an audit and not a guarantee that the code is secure.
 
-**Reporting a vulnerability:** please do not open a public issue. Email [windwerfer@gmail.com](mailto:windwerfer@gmail.com) with a description and, if you can, steps to reproduce. If GitHub's private vulnerability reporting is enabled for this repo, you can also use **Report a vulnerability** on the repo's **Security** tab.
+**Reporting a vulnerability:** please do not open a public issue. See [SECURITY.md](SECURITY.md): supported versions, scope, and how to report (email [windwerfer@gmail.com](mailto:windwerfer@gmail.com), or **Report a vulnerability** on the repo's **Security** tab if GitHub's private vulnerability reporting is enabled).
 
 ## Code signing policy
 

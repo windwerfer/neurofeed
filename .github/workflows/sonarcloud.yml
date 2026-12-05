@@ -1,6 +1,10 @@
 # SonarQube Cloud CI-based analysis: Rust Clippy JSON report + LCOV coverage (cargo-llvm-cov).
 # Project settings live in sonar-project.properties. Automatic Analysis must be OFF in SonarCloud
 # (Administration > Analysis Method), otherwise this scan fails.
+# The scan only runs when the repository variable SONAR_CI_ANALYSIS is "true" (Settings > Secrets and
+# variables > Actions > Variables) AND SONAR_TOKEN exists. The variable is the owner's kill switch: set
+# it to anything else (or delete it) before turning Automatic Analysis back on, and CI skips with a
+# notice instead of failing. Same convention as the other windwerfer repos.
 # Free plan: only the main branch and pull requests targeting it are analyzed.
 name: SonarCloud
 on:
@@ -21,13 +25,17 @@ jobs:
     timeout-minutes: 60
     steps:
       # Secrets cannot be read in a job-level `if`, and fork PRs get no secrets: check here and
-      # skip the remaining steps cleanly when the token is missing.
-      - name: Check for SONAR_TOKEN
+      # skip the remaining steps cleanly when the switch is off or the token is missing.
+      - name: Check for SONAR_TOKEN and CI analysis switch
         id: token
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_CI_ANALYSIS: ${{ vars.SONAR_CI_ANALYSIS }}
         run: |
-          if [ -n "$SONAR_TOKEN" ]; then
+          if [ "$SONAR_CI_ANALYSIS" != "true" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SONAR_CI_ANALYSIS is not 'true'; skipping the CI SonarCloud scan."
+          elif [ -n "$SONAR_TOKEN" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
