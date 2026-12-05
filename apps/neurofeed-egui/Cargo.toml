@@ -9,7 +9,7 @@ description = "egui/eframe prototype of the NeuroFeed UI (desktop + web)"
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow"] }
 # Monochrome emoji fonts: egui 0.37 no longer bundles ☰ ⏺ ⏸ by default.
-egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 log.workspace = true
 nf-core.workspace = true
 nf-audio = { workspace = true, features = ["decode"] }
