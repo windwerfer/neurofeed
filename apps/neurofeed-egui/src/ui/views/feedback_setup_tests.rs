@@ -36,6 +36,11 @@ impl Drive {
         self.session.state().layers.primary(kind).unwrap().id
     }
 
+    /// Advanced mode on (Engine chip and dialog, "Show all details").
+    fn advanced(&mut self) {
+        self.call("settings.set", json!({ "advanced_setup": true }));
+    }
+
     fn set(&mut self, kind: LayerKind, settings: Value) {
         let id = self.layer(kind);
         self.call("layers.set", json!({ "id": id, "settings": settings }));
@@ -114,9 +119,42 @@ fn grid_is_one_column_on_phones_and_more_on_wide_screens() {
 }
 
 #[test]
+fn default_mode_shows_the_engine_read_only_and_no_show_all() {
+    for w in [360.0, 1000.0] {
+        let mut d = Drive::new(w);
+        d.call("layers.add", json!({ "kind": "guardrail" }));
+        let t = d.texts();
+        assert!(!d.session.state().settings.advanced_setup && has(&t, "Advanced"), "the toggle is there and off");
+        for line in ["Engine: Alpha up, all good channels", "Engine: Delta up, all good channels"] {
+            assert_eq!(count(&t, line), 1, "{line} at {w}: {t:?}");
+        }
+        assert!(t.iter().all(|(x, _)| !x.starts_with("Engine: Alpha ·")), "no Engine chip: {t:?}");
+        assert!(!has(&t, "Show all details"));
+        let top = |n: &str| t.iter().find(|(x, _)| x == n).unwrap().1;
+        assert!(top("Advanced").right() > w * 0.6 && top("Advanced").top() < top("Open Monitor").top(), "top right: {t:?}");
+        assert!(has(&t, "Sound: Chime") && has(&t, "Sound settings: Soft, 1x"));
+        d.assert_on_screen(&t);
+    }
+}
+
+#[test]
+fn the_advanced_toggle_sends_one_command_and_brings_the_engine_chip() {
+    let mut d = Drive::new(360.0);
+    d.click("Advanced");
+    assert!(d.session.state().settings.advanced_setup);
+    assert_eq!(d.sent.len(), 1, "{:?}", d.sent);
+    let t = d.texts();
+    assert!(has(&t, "Engine: Alpha · at once") && has(&t, "Show all details"), "{t:?}");
+    assert!(!has(&t, "Engine: Alpha up, all good channels"), "the chip replaces the line");
+    d.click("Advanced");
+    assert!(!d.session.state().settings.advanced_setup);
+}
+
+#[test]
 fn compact_cards_show_a_sentence_and_chips_and_fit_phones() {
     for w in [360.0, 559.0, 1000.0] {
         let mut d = Drive::new(w);
+        d.advanced();
         d.set(LayerKind::Background, json!({ "sound": "rain" }));
         d.set(LayerKind::Feedback, json!({ "engine_hold_s": 8 }));
         d.call("layers.add", json!({ "kind": "guardrail" }));
@@ -152,6 +190,7 @@ fn each_chip_opens_only_its_part() {
         let parts = [("Sound: Chime", "Binaural swell"), ("Sound settings: Soft, 1x", "Tone"), ("Engine: Alpha · at once", "Hold time")];
         for (chip, shown) in parts {
             let mut d = Drive::new(w);
+            d.advanced();
             d.click(chip);
             let t = d.texts();
             for (_, marker) in parts {
@@ -200,6 +239,7 @@ fn sound_dialog_picks_the_sound_and_shows_the_folder_only_for_music() {
 #[test]
 fn engine_dialog_edits_the_layer_and_says_it_is_stored_only() {
     let mut d = Drive::new(360.0);
+    d.advanced();
     d.call("device.connect", json!({ "id": "sim:muse_s" }));
     d.click("Engine: Alpha · at once");
     let t = d.texts();
@@ -224,6 +264,7 @@ fn show_all_details_swaps_chips_for_the_same_parts_in_place() {
     for w in [360.0, 1000.0] {
         let mut d = Drive::new(w);
         d.size.y = 2400.0;
+        d.click("Advanced");
         d.click("Show all details");
         assert!(d.session.state().settings.show_all_details, "the checkbox sends settings.set");
         let t = d.texts();
@@ -236,17 +277,35 @@ fn show_all_details_swaps_chips_for_the_same_parts_in_place() {
 }
 
 #[test]
-fn dialog_closes_when_its_layer_goes_or_details_are_shown() {
+fn show_all_details_has_no_effect_outside_advanced() {
     let mut d = Drive::new(1000.0);
+    d.call("settings.set", json!({ "show_all_details": true }));
+    let t = d.texts();
+    assert!(has(&t, "Sound: Chime") && !has(&t, "Hold time") && !has(&t, "Show all details"), "{t:?}");
+    d.click("Sound: Chime");
+    assert!(has(&d.texts(), "Done"), "chip dialogs still open");
+}
+
+#[test]
+fn dialog_closes_when_its_layer_goes_details_are_shown_or_advanced_is_off() {
+    let mut d = Drive::new(1000.0);
+    d.advanced();
     d.click("Engine: Alpha · at once");
     let id = d.layer(LayerKind::Feedback);
     d.call("layers.remove", json!({ "id": id }));
     assert!(!has(&d.texts(), "Done"));
     drop(d); // releases the language lock the next one takes
     let mut d = Drive::new(1000.0);
+    d.advanced();
     layer_dialog::open(&d.ctx, d.layer(LayerKind::Feedback), crate::ui::views::layer_parts::Part::Sound);
     d.call("settings.set", json!({ "show_all_details": true }));
     assert!(!has(&d.texts(), "Done"));
+    drop(d);
+    let mut d = Drive::new(1000.0);
+    d.advanced();
+    d.click("Engine: Alpha · at once");
+    d.call("settings.set", json!({ "advanced_setup": false }));
+    assert!(!has(&d.texts(), "Hold time"), "no Engine dialog outside Advanced");
 }
 
 #[test]
@@ -254,7 +313,7 @@ fn own_volume_slider_only_when_the_group_has_several_layers_in_both_modes() {
     for all in [false, true] {
         let mut d = Drive::new(700.0);
         d.size.y = 3000.0;
-        d.call("settings.set", json!({ "show_all_details": all }));
+        d.call("settings.set", json!({ "show_all_details": all, "advanced_setup": all }));
         assert_eq!(count(&d.texts(), "Volume"), 0, "all={all}");
         d.call("layers.add", json!({ "kind": "background" }));
         assert_eq!(count(&d.texts(), "Volume"), 2, "both background layers, all={all}");

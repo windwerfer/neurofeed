@@ -718,6 +718,12 @@ volume-end-bell = End bell
 volume-reset = Reset
 volume-done = Done
 
+layer-advanced = Advanced
+layer-advanced-about = Shows the Engine of each layer, so you can change what it measures, and "Show all details". Off, the protocol you picked decides the engine.
+layer-engine-line = Engine: { $measure } { $direction }, { $channels }
+layer-engine-up = up
+layer-engine-down = down
+layer-engine-all-channels-short = all good channels
 layer-show-all = Show all details
 layer-show-all-about = Shows every layer setting on the cards instead of chips that open one part at a time.
 layer-part-sound = Sound

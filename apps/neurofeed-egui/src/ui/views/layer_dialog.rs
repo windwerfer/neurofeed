@@ -26,9 +26,11 @@ pub(super) fn close(ctx: &egui::Context) {
 pub(super) fn show(ctx: &egui::Context, session: &Session, out: &mut Vec<Command>) {
     let Some((id, part)) = ctx.data(|d| d.get_temp::<(u32, Part)>(key())) else { return };
     let state = session.state();
-    // The layer may be gone, or have no such part, after a command from elsewhere.
-    let layer = state.layers.get(id).filter(|l| Part::of(&l.config).contains(&part));
-    let Some(layer) = layer.filter(|_| !state.settings.show_all_details) else {
+    // The layer may be gone, or have no such part (or no chip for it in this
+    // mode), after a command from elsewhere.
+    let advanced = state.settings.advanced_setup;
+    let layer = state.layers.get(id).filter(|l| Part::chips(&l.config, advanced).any(|p| p == part));
+    let Some(layer) = layer.filter(|_| !state.settings.all_details_shown()) else {
         close(ctx);
         return;
     };

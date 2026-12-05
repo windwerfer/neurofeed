@@ -138,6 +138,13 @@ fn sound_settings(c: &LayerConfig) -> String {
     }
 }
 
+/// The read-only engine line outside Advanced, like "Engine: Alpha up, all good channels".
+pub(super) fn engine_line(e: &EngineSettings) -> String {
+    let direction = if e.trigger == Trigger::Above { t!("layer-engine-up") } else { t!("layer-engine-down") };
+    let channels = if e.channels.is_empty() { t!("layer-engine-all-channels-short") } else { e.channels.join(", ") };
+    t!("layer-engine-line", measure = measure(e.measure), direction = direction, channels = channels)
+}
+
 fn engine(e: &EngineSettings) -> String {
     if e.hold_s > 0.0 {
         t!("layer-engine-hold-chip", measure = measure(e.measure), s = e.hold_s.to_string())
@@ -205,5 +212,21 @@ mod tests {
         crate::i18n::set(Language::En);
         assert_eq!(text, "Klangschale, wenn Alpha 8 s lang hoch ist");
         assert!(all.iter().all(|t| !t.contains("layer-") && !t.contains("sound-")), "{all:?}");
+    }
+
+    #[test]
+    fn engine_line_names_measure_direction_and_channels() {
+        let _g = crate::i18n::lang_lock();
+        crate::i18n::set(Language::En);
+        let mut e = EngineSettings::default();
+        assert_eq!(engine_line(&e), "Engine: Alpha up, all good channels");
+        e.measure = Measure::Theta;
+        e.trigger = Trigger::Below;
+        e.channels = vec!["AF7".into(), "AF8".into()];
+        assert_eq!(engine_line(&e), "Engine: Theta down, AF7, AF8");
+        crate::i18n::set(Language::De);
+        let de = engine_line(&e);
+        crate::i18n::set(Language::En);
+        assert_eq!(de, "Auswertung: Theta runter, AF7, AF8");
     }
 }

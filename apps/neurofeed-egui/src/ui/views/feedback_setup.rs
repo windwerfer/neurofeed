@@ -2,7 +2,8 @@
 //! session-setup screen: the layer stack Background → Feedback → Guardrail.
 //! Views only read `&Session` and emit commands (`feedback.setup`,
 //! `protocol.set`, `layers.*`, `settings.set`). The cards are in
-//! `layer_card.rs`.
+//! `layer_card.rs`. "Advanced" (`settings.advanced_setup`, off by default)
+//! adds the Engine chip and dialog and "Show all details".
 
 use egui::RichText;
 use nf_core::layers::{LayerKind, LayerPatch};
@@ -87,14 +88,19 @@ pub(super) fn setup(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>
         if ui.button(format!("← {}", t!("feedback-setup-back"))).clicked() {
             out.push(Command::FeedbackSetup { open: false });
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), super::volume_dialog::button);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            advanced_checkbox(ui, session, out);
+            super::volume_dialog::button(ui);
+        });
     });
     super::volume_dialog::window(ui.ctx(), session, out);
     let p = &session.trainer().protocol;
     ui.add_space(4.0);
     ui.heading(RichText::new(crate::i18n::protocol_title(p)).size(24.0));
     ui.weak(t!("feedback-setup-hint"));
-    show_all_checkbox(ui, session, out);
+    if session.state().settings.advanced_setup {
+        show_all_checkbox(ui, session, out);
+    }
     ui.add_space(8.0);
     let layers = &session.state().layers;
     for kind in LayerKind::ALL {
@@ -114,7 +120,16 @@ pub(super) fn setup(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>
     super::layer_dialog::show(ui.ctx(), session, out);
 }
 
-/// "Show all details" (also in Settings > Training).
+/// "Advanced" (also in Settings > Training): the Engine chip and dialog and
+/// "Show all details". Off, the protocol decides the engine (read-only line).
+pub(super) fn advanced_checkbox(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>) {
+    let mut on = session.state().settings.advanced_setup;
+    if ui.checkbox(&mut on, t!("layer-advanced")).on_hover_text(t!("layer-advanced-about")).changed() {
+        out.push(Command::SettingsSet(SettingsPatch { advanced_setup: Some(on), ..Default::default() }));
+    }
+}
+
+/// "Show all details" (also in Settings > Training); only shown in Advanced.
 pub(super) fn show_all_checkbox(ui: &mut egui::Ui, session: &Session, out: &mut Vec<Command>) {
     let mut on = session.state().settings.show_all_details;
     if ui.checkbox(&mut on, t!("layer-show-all")).on_hover_text(t!("layer-show-all-about")).changed() {

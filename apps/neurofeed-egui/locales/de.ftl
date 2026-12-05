@@ -718,6 +718,12 @@ volume-end-bell = Schlussglocke
 volume-reset = Zurücksetzen
 volume-done = Fertig
 
+layer-advanced = Erweitert
+layer-advanced-about = Zeigt die Auswertung jeder Ebene, damit du änderst, was sie misst, und „Alle Details anzeigen“. Aus: das gewählte Protokoll bestimmt die Auswertung.
+layer-engine-line = Auswertung: { $measure } { $direction }, { $channels }
+layer-engine-up = rauf
+layer-engine-down = runter
+layer-engine-all-channels-short = alle guten Kanäle
 layer-show-all = Alle Details anzeigen
 layer-show-all-about = Zeigt alle Ebenen-Einstellungen direkt auf den Karten statt Schaltflächen, die jeweils einen Teil öffnen.
 layer-part-sound = Klang

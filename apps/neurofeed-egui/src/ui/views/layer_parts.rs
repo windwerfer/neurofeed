@@ -24,6 +24,11 @@ impl Part {
         }
     }
 
+    /// The parts with a chip: Engine only in Advanced mode.
+    pub(super) fn chips(c: &LayerConfig, advanced: bool) -> impl Iterator<Item = Part> {
+        Self::of(c).iter().copied().filter(move |p| advanced || *p != Part::Engine)
+    }
+
     pub(super) fn title(self) -> String {
         match self {
             Part::Sound => t!("layer-part-sound"),
