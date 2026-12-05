@@ -50,7 +50,7 @@ jobs:
         run: scripts/build-android.sh --debug --abis x86_64
       - name: Unsigned release APKs (arm64-v8a, armeabi-v7a)
         run: scripts/build-android.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: neurofeed-android-apk
           path: dist/*.apk
