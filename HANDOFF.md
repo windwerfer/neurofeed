@@ -1,39 +1,52 @@
-# HANDOFF: merge ci/security-hardening into main, update yanked pin-project-lite
+# HANDOFF: Dependabot `zip` alerts (blocked, NEED_MANAGER)
 
-**Branch:** `main` (local, not pushed). `origin/ci/security-hardening` is kept, unchanged at `f303a124`.
-**Commits:** merge `78023c12` (`Merge branch 'ci/security-hardening'`, `--no-ff`), lockfile `89fcc3a1`, then the docs commit with this file (`git log -1`).
+**Branch:** `main`. At the start, local `main` = `origin/main` = `de811850` and the tree was clean.
+**Commits:** only this docs commit (`git log -1`). `Cargo.lock`, `Cargo.toml`, `deny.toml` and the code are **unchanged**.
 
 ## Goal
-Owner-approved housekeeping (2026-12-05), not GUI work:
-1. Merge `origin/ci/security-hardening` (SECURITY.md + README link, `.github/dependabot.yml`, the `SONAR_CI_ANALYSIS` gate in `sonarcloud.yml`) into local `main` with a merge commit.
-2. Update the yanked `pin-project-lite` in `Cargo.lock`. rust-ci's deny job failed on `af1c7e94` with `error[yanked]`.
+Owner-approved (2026-12-05): resolve Dependabot alerts #1 (critical, GHSA-m665-v7pm-7grj, zip <= 9.0.4), #2 (high, GHSA-q7v9-x93c-xqv3, zip 1.3.0 to <9.0.0) and #3 (medium, GHSA-8hxf-qr8p-62x4, zip 0.6.0 to <9.0.0) by the least invasive route.
 
-## Done
-- Pre-checks: the tracked tree was clean. Local `main` = `origin/main` = `af1c7e94`, and `origin/ci/security-hardening` (`f303a124`) is based on it. No fetch was needed.
-- `git merge --no-ff origin/ci/security-hardening` merged without conflicts: 4 files, +99/−5. The parents are `af1c7e94` and `f303a124`.
-- `cargo update -p pin-project-lite`: **0.2.17 → 0.2.19**. The `Cargo.lock` diff is only that package's version and checksum lines (+2/−2). No other crate moved.
+## Findings (checked 2026-12-05)
+`Cargo.lock` has zip **0.6.6**, **2.6.1** and **9.7.0**.
 
-## Decisions
-- No other dependency changed, and `deny.toml` was not edited.
-- The CodeQL false positives (#1, #11–15) were left alone, as briefed.
+- **zip 9.7.0** comes only from `candle-core 0.11.1`. It is outside all three advisory ranges (fixed in 9.0.5 and 9.0.0), so it is fine.
+- **zip 0.6.6** chain: `npyz 0.8.4` (feature `npz` = `dep:zip`, zip `^0.6` default features, so `aes-crypto` is on) ← `rlx-mlx-io 0.2.19` (needs `npyz` with features `["npz","half"]`, not optional) ← used non-optionally by vendored `rlx-cpu 0.2.19`, `rlx-pkg 0.2.19` and `rlx-runtime 0.2.19` (feature `model-io`) ← `rlx 0.2.19` ← `nf-ai` (`reve` feature, on by default) and `reve-rs`.
+- **zip 2.6.1** chain: `rlx-dduf 0.2.19` and `rlx-pkg 0.2.19` (both `zip = "2"`, `deflate`, no default features) ← `rlx-runtime` feature `model-io` ← `rlx 0.2.19`. rlx sets `rlx-runtime` features `["model-io"]` **unconditionally** in its manifest, so there is no feature to switch it off.
+- Targets: `nf-ai` is a native-only dependency of `neurofeed-egui` (`cfg(not(wasm32))`) and of `neurofeed-cli`, so both old zips ship in the desktop, CLI and Android builds, but not in the web build. The dev/build edges add nothing new.
+- **No upstream fix exists:**
+  - `rlx`, `rlx-runtime`, `rlx-pkg`, `rlx-dduf`, `rlx-mlx-io` and `rlx-cpu`: 0.2.19 is the latest on crates.io (`cargo info` / `cargo search`).
+  - `npyz`: the latest is 0.9.1, which **still depends on zip `^0.6`** (sparse index). It is also semver-incompatible with the `npyz = "0.8"` that rlx-mlx-io asks for.
 
-## Open questions
-- **Dependabot `zip` alerts** (critical/high/medium) are open. `zip` was deliberately not updated in this session. It needs its own change, with `cargo deny check` and tests afterwards.
-- Carried over: rename the "Advanced" section inside the Engine dialog? Should Advanced add a protocol switch on the setup screen? Also a tension measure, the threshold for AI drowsiness, remembered stack vs a later custom-protocol edit, and `rfd`.
-- Push: local `main` is ahead of `origin/main` (the merge, the lockfile commit and this docs commit). Pushing is the owner's call.
+  So route (a), a targeted `cargo update`, is impossible. Route (b), dropping a feature, is impossible too: `npz` is required by rlx-mlx-io, and `model-io` is forced by rlx. Removing either old zip needs patches or forks of upstream crates, so route (c) applies and nothing was changed.
 
-## Verify
-Run on 2026-12-05 at `89fcc3a1`:
+## Reachability (facts from the code)
+- Our only rlx entry point is `crates/nf-ai/src/reve.rs:20`, `reve_rs::ReveEncoder::load(config.json, model.safetensors, Cpu)`. reve-rs (`src/rlx/weights.rs:22`) reads weights with `std::fs::read` plus the `safetensors` crate. It does not go through rlx-pkg, rlx-dduf or the npz reader.
+- No workspace code references `rlx_pkg`, `rlx_dduf`, `rlx_mlx_io`, `npyz`, `ZipArchive`, `.npz` or `.dduf` (grep over `crates/` and `apps/`).
+- Inside the rlx chain, zip is used only in `rlx-dduf/src/lib.rs`, `rlx-pkg/src/{store_zip,package,write}.rs` and `rlx-mlx-io/src/npz.rs`. They call only `ZipArchive::new`, `by_index` and `by_name`. None of them calls `extract()`, AES/`*_decrypt` or `ZipStreamReader`.
+- The only network download is the CBraMod `pretrained_weights.pth` from Hugging Face (`nf-types/src/lib.rs:403`). candle-core's pickle loader (`candle-core/src/pickle.rs:677`) opens it with **zip 9.7.0**, which is patched. REVE is gated: the user imports `model.safetensors` + `config.json`, and no zip is involved.
+- Conclusion: the vulnerable zip 0.6.6 and 2.6.1 code is linked into native builds, but **no code path in the app or CLI reaches it**. This holds for user-imported and downloaded files alike. The existing `deny.toml` ignores (RUSTSEC-2026-0367/0368/0369/0429/0545/0548) stay valid and are still needed.
+
+## Verify (run 2026-12-05 at `de811850`, nothing changed)
 ```sh
-git log --oneline -3 main                  # 89fcc3a1 chore(deps), 78023c12 merge, af1c7e94 ...
-git show --stat 89fcc3a1                   # Cargo.lock only, +2/-2
-cargo deny check advisories                # advisories ok (cargo-deny 0.20.2)
-cargo deny check                           # advisories ok, bans ok, licenses ok, sources ok
-cargo check --workspace                    # passed
+cargo tree -i zip@0.6.6 -e all --target all --offline   # npyz 0.8.4 <- rlx-mlx-io <- rlx-cpu(vendored)/rlx-pkg/rlx-runtime <- rlx <- nf-ai
+cargo tree -i zip@2.6.1 -e all --target all --offline   # rlx-dduf/rlx-pkg <- rlx-runtime[model-io] <- rlx <- nf-ai
+cargo deny check advisories                             # advisories ok
+cargo info rlx / npyz@0.9.1                             # rlx 0.2.19 latest; npyz 0.9.1 still zip ^0.6
 ```
-Not run, as briefed: clippy, tests and wasm. The merged branch only touches docs and `.github/`, and the lockfile bump is a patch release.
+Not run: check, test, clippy and wasm, because no files other than this one changed.
 
-## Next step
-1. The owner pushes `main` when ready, then checks that the rust-ci deny job is green and that `sonarcloud.yml` behaves as intended with the `SONAR_CI_ANALYSIS` variable.
-2. Follow up on the Dependabot `zip` alerts in a separate, owner-approved change.
-3. Continue GUI work on `main`: screenshots of the setup screen in both modes, then the open questions, then stage 2 (wire `EngineSettings` and `ChimeSettings` into the engine and mixer).
+## NEED_MANAGER
+**Question:** zip 0.6.6 and 2.6.1 cannot be removed without patching upstream crates. Which way do we go?
+
+| Option | Effort | Risk |
+|---|---|---|
+| 1. **Dismiss** alerts #1–#3 in GitHub as "Vulnerable code not used". Reason: zip 0.6.6/2.6.1 are reached only via rlx 0.2.19 model-io/npz loaders that NeuroFeed never calls; REVE loads safetensors directly; the downloaded CBraMod .pth is opened by candle with zip 9.7.0. Keep the deny.toml ignores. | minutes | low; reopen when rlx updates |
+| 2. Upstream: ask MIT-RLX/rlx to move rlx-dduf/rlx-pkg to zip >= 9 and make `model-io` optional in `rlx`, and ExpHP/npyz to move to zip >= 9 (or rlx-mlx-io to drop npyz/npz). Then `cargo update`. | an issue or PR, then waiting | none for us; the timing is out of our control |
+| 3. Fork or vendor rlx-dduf, rlx-pkg and rlx-mlx-io (plus npyz or an npz rewrite) onto zip 9 via `[patch.crates-io]`, like `vendor/rlx-cpu-0.2.19`. | about 0.5–1 day, plus upkeep on every rlx bump | medium: zip 2→9 API churn, more forked code, more deny exceptions |
+| 4. Drop the `reve` feature (REVE base model) from the default build. | small | product loss; owner decision |
+
+**Recommendation:** option 1 now (dismissing is the owner's action, done in the GitHub UI; this session dismissed nothing), together with option 2 as a low-cost upstream request. Re-check on every rlx release with `cargo info rlx`. Do not do option 3 unless a reachable path appears, for example if NeuroFeed starts loading `.npz`, `.dduf` or rlx packages from user files.
+
+## Open follow-up
+- Carried over: rename the "Advanced" section inside the Engine dialog? Should Advanced add a protocol switch on the setup screen? Also a tension measure, the threshold for AI drowsiness, remembered stack vs a later custom-protocol edit, and `rfd`.
+- Push: local `main` is one docs commit ahead of `origin/main`. Pushing is the owner's call.
