@@ -24,6 +24,9 @@ on:
       KEYSTORE_PASSWORD: { required: false }
       KEYSTORE_ALIAS: { required: false }
       KEY_PASSWORD: { required: false }
+# Least privilege: jobs only check out, build and use Actions artifacts.
+permissions:
+  contents: read
 env:
   RUST_VERSION: "1.99.1"
   NDK_VERSION: 27.2.12479018

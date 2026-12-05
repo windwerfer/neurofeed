@@ -10,6 +10,9 @@ on:
   # Weekly: new RustSec advisories appear for unchanged crates.
   schedule:
     - cron: "17 5 * * 1"
+# Least privilege: jobs only check out, build and use Actions artifacts.
+permissions:
+  contents: read
 concurrency:
   group: rust-ci-${{ github.ref }}
   cancel-in-progress: true

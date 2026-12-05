@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "41 4 * * 0"
+# Least privilege: jobs only check out, build and use Actions artifacts.
+permissions:
+  contents: read
 jobs:
   keystore:
     runs-on: ubuntu-24.04

@@ -10,6 +10,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+# Least privilege: jobs only check out, build and use Actions artifacts.
+permissions:
+  contents: read
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
