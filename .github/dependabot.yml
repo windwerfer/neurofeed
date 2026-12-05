@@ -1,0 +1,40 @@
+# Dependabot version updates. Weekly, with minor/patch bumps grouped into one pull request per
+# ecosystem to keep noise low; major bumps come as separate pull requests. (Dependabot opens its
+# own PRs; the "bots never open PRs" rule applies to our assistants, not to this.)
+# Security updates for vulnerable dependencies are separate (Settings > Code security) and are
+# not limited by the groups or the open-pull-requests-limit below.
+version: 2
+updates:
+  # Workflow actions are pinned to commit SHAs with a "# vX.Y.Z" comment; Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      rust-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Git dependencies pinned to an exact rev on purpose (see crates/nf-device/Cargo.toml and
+      # crates/nf-ai/Cargo.toml); they are bumped by hand together with the code that needs them.
+      - dependency-name: muse-rs
+      - dependency-name: reve-rs
+
+  # Android shell (AGP, Kotlin, androidx). Dependency versions are locked in gradle.lockfile.
+  - package-ecosystem: gradle
+    directory: /apps/neurofeed-android/android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      android-minor-patch:
+        update-types: [minor, patch]
