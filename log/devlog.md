@@ -282,3 +282,9 @@
 - UI: `layer_card`, `layer_dialog` (modal / bottom sheet below 560 px), `layer_parts`, `layer_engine`, `layer_text` (en/de). `feedback_setup_tests.rs` clicks through the real view and session at phone and desktop widths.
 - Tests: core units, MCP (all fields, refusals, reopen, rollback, reset), CLI batch and schema, English UI texts = core texts.
 - Open: wiring to the engine and mixer (stage 2), screenshots (no display here), look and touch check on a phone.
+
+## 2026-12-05: Advanced toggle on the session setup (branch feedback-compact)
+- Core: `advanced_setup` user setting (persisted, off), `UserSettings::all_details_shown()`; settings tests moved to `settings/tests.rs` (settings.rs was 453 lines).
+- UI: "Advanced" checkbox top right of the setup screen and in Settings > Training; off = no Engine chip/dialog, read-only engine line, no "Show all details". en/de.
+- Tests: core unit (default, effect, persist, old docs), MCP (persist both, engine/protocol settable with Advanced off), CLI batch, UI (default mode, toggle, show-all ignored outside Advanced, dialog closes, engine line text en/de).
+- Open: screenshots (no display here); two "Advanced" labels (setup toggle and the Engine dialog's collapsing section).

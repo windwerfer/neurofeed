@@ -25,7 +25,8 @@
   Ctrl+wheel zoom at the pointer, wheel pan, double-click Follow), and `m:ss` time grid.
   The viewport state machine is `nf_core::monitor`.
 - Session setup: `views/feedback_setup.rs` (protocol tiles, setup screen), `layer_card.rs`
-  (sentence + chips, or every part with "Show all details"), `layer_dialog.rs` (one part:
+  (sentence + chips, or every part with "Show all details"; outside "Advanced" no Engine chip,
+  a read-only engine line instead), `layer_dialog.rs` (one part:
   modal, bottom sheet below 560 px), `layer_parts.rs` (Sound, Sound settings; draws each part
   for both modes), `layer_engine.rs` (Engine), `layer_music.rs`, `layer_text.rs` (texts).
 - Layouts (`ui/layout.rs`): Regular (sidebar), Compact (☰ drawer, `sidebar::drawer`), and

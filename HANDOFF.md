@@ -1,47 +1,47 @@
-# HANDOFF: Compact feedback setup (stage 1c: cards, part dialogs, engine settings)
+# HANDOFF: "Advanced" toggle on the session setup
 
 **Branch:** `feedback-compact` (local, not pushed).
-**Commits:** `b3162b47` split of `layers.rs` (no behaviour change), `14ce28c6` core, `e52ea218` UI, then the docs commit with this file (`git log -1`).
+**Commits:** `908afd81` core setting, `69a49e4c` UI, then the docs commit with this file (`git log -1`). Earlier on this branch: stage 1c (`b3162b47`, `14ce28c6`, `e52ea218`, `3d82231d`).
 
 ## Goal
-A compact, beginner-friendly session setup that hides nothing for good: a sentence and chips per layer, one dialog per part, a new Engine dialog, and "Show all details". Every field works over the command layer, MCP and CLI. UI and stored state only.
+An "Advanced" toggle on the protocol's session setup screen (owner brief, 2026-12-05). Off by default and persisted. Off: the protocol tile decides the engine, cards show only Sound and Sound settings chips, the engine is a read-only line, and "Show all details" is hidden and has no effect. On: everything as in stage 1c (Engine chip and dialog, "Show all details"). MCP and CLI read and set everything either way, including the toggle.
 
 ## Done
-- **Core** (`nf-core/src/layers/`): `EngineSettings` and `ChimeSettings` per layer, new `chime_*` / `engine_*` fields in `layers.set` / `layers.add`, `sentence` and `chips` in `layers.list`, edited stacks remembered per protocol, `settings.set {show_all_details}`.
-- **UI** (`views/`): `layer_card`, `layer_dialog` (centered; bottom sheet below 560 px), `layer_parts`, `layer_engine`, `layer_text`; `layer_music` split into folder and filter. "Show all details" is on the setup screen and in Settings > Training; it shows the same parts in place of the chips. The Volume dialog code is unchanged. en/de strings.
-- **Fix:** a cutoff outside 200–8000 Hz from `audio.set` made every `layers.set` on that layer fail.
-- **Tests:** core units; MCP (every new field, refusals, reopen, batch rollback, reset); CLI (batch, schema); UI tests that click through the real view and session at 360 to 1000 px; English UI texts = core texts.
-- **Docs:** `decisions.md`, `devlog.md`, `automation.md` (Session layers), `ui-structure.md`.
+- **Core** (`nf-core/src/settings.rs`): `UserSettings.advanced_setup` (persisted in the settings doc, `serde(default)` so old docs load as off), `SettingsPatch.advanced_setup`, `UserSettings::all_details_shown()` (= Advanced and Show all details). The settings tests moved to `settings/tests.rs`, because the file went past 400 lines.
+- **UI:** an "Advanced" checkbox at the top right of the setup screen (the row under the top bar, right of the speaker button) and in Settings > Training. `Part::chips` hides the Engine chip outside Advanced. `layer_text::engine_line` builds the read-only line ("Engine: Alpha up, all good channels"). The layer dialog closes an Engine dialog when Advanced goes off, and "Show all details" is shown and applied only inside Advanced. en/de strings.
+- **Tests:** a core unit test (default, effect, persistence, old docs); MCP tests (both settings persist; `engine_*`, `layers.add` and `protocol.set` work with Advanced off and Show all details on); the CLI batch sets and reads `advanced_setup`; UI tests (default mode with the line, no chip and no Show all; the toggle at the top right; one click = one command; Show all ignored outside Advanced; the dialog closes; the engine line in en/de). The existing stage 1c UI tests now turn Advanced on first.
+- **Docs:** `decisions.md` 2026-12-05, `devlog.md`, `automation.md` (Session layers), `ui-structure.md`.
 
 ## Decisions
-`docs/decisions.md` 2026-11-30. Please check these two:
-- **Stacks are now remembered per protocol.** This supersedes "the stack is not persisted" (2026-11-21), because the brief asks for persisted per-layer values. The first layers' sounds and the guard switch stay shared between protocols. `layers.reset` goes back to the template.
-- **`engine_*` and `chime_*` are stored only.** The dialogs say so. After an edit, the card sentence describes the saved setup, not what the session plays. Unedited layers match the protocol's scoring.
+See `docs/decisions.md`, 2026-12-05.
+- The toggle is UI only. Commands never refuse `engine_*` or `protocol.set` because of it.
+- `show_all_details` keeps its stored value when Advanced goes off; it is just not applied.
+- The engine line is: measure, up/down (trigger above/below), and the channel names or "all good channels". The brief's example "both channels" has no data behind it, so the line names the channels instead.
+- The setup screen had no protocol or engine switch other than the Engine chip, so nothing else needed hiding. A protocol is still changed by going back to the tiles, in both modes.
 
 ## Open questions
-- There is no "tension" score. Guardrails offer delta, beta and AI drowsiness. Add a tension measure in stage 2?
-- The manual threshold is a percentile of the baseline for every measure, but the AI guard uses a fixed probability today. Which one should AI drowsiness use when it is wired?
-- A later edit of a custom protocol does not change its remembered stack (only `layers.reset` does). Keep that?
-- Still open from 1b: add `rfd` for a real folder dialog?
+- There are now two "Advanced" labels: the setup toggle, and the collapsible section inside the Engine dialog (smoothing, baseline). Rename the dialog section (e.g. "More")?
+- The brief says "protocol switching allowed" when Advanced is on. The setup screen never had a protocol switch (Back leads to the tiles). Should Advanced add one?
+- Carried over from stage 1c: a tension measure, the threshold for AI drowsiness, whether a later edit of a custom protocol should change its remembered stack, `rfd`.
 
 ## Verify
-Run on 2026-11-30 on the code at `e52ea218`; all passed (406 workspace tests, 123 app tests).
+Run on 2026-12-05 on the code at `69a49e4c`; all passed (408 workspace tests, 126 app tests, layers 18 crates ok, wasm ok).
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --exclude neurofeed-egui -- -D warnings
-cargo clippy -p neurofeed-egui --no-default-features --all-targets -- -D warnings -A dead_code
+CARGO_TARGET_DIR=target/egui cargo clippy -p neurofeed-egui --no-default-features --all-targets -- -D warnings -A dead_code
 cargo test --workspace --exclude neurofeed-egui
-RUSTFLAGS="-A dead_code" cargo test -p neurofeed-egui --no-default-features
+CARGO_TARGET_DIR=target/egui RUSTFLAGS="-A dead_code" cargo test -p neurofeed-egui --no-default-features
 cargo xtask layers
 cargo xtask wasm
 ```
-Tip: give the app commands `CARGO_TARGET_DIR=target/egui`; otherwise each `RUSTFLAGS` change rebuilds everything.
 
 Not checked:
-- **Screenshots** (AGENTS.md rule 6): no display here. The tests check text, positions and clicks, not the look.
-- The app with default features (native audio) and `cargo deny check`; neither is in the list above. No dependencies were added.
-- `docs/ui-map.md` still does not exist, so no name map was updated.
+- **Screenshots** (AGENTS.md rule 6): there is no display here. The tests check text, positions and clicks, not the look.
+- The app with default features (native audio) and `cargo deny check`. No dependencies were added.
+- `views/settings.rs` (app) was already 532 lines and grew by 4; it was not split.
 
 ## Next step
-1. Take screenshots of the setup screen on a machine with a display: phone and desktop width, each dialog, both modes.
-2. Stage 2: wire `EngineSettings` and `ChimeSettings` (plus extra layers, layer volume, shuffle, background music) into the engine and mixer, then remove the "stored only" notes in the strings, schema and docs.
+1. Take screenshots of the setup screen in both modes, at phone and desktop width.
+2. Answer the open questions above.
+3. Stage 2: wire `EngineSettings` and `ChimeSettings` into the engine and mixer.

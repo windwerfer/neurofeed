@@ -402,3 +402,11 @@ the cursor) instead of re-anchoring the newest sample at the right edge.
 - **Damaged saved stacks** lose only the unusable entries or layers, never the other settings.
 - **Fix:** `audio.set` allows cutoffs outside a layer's 200–8000 Hz; the layer range is now checked only when a patch edits it. Before, such a value made every `layers.set` on that layer fail.
 - Rejected: saving only the new fields by position (extra layers would lose theirs); one stack shared by all protocols (fights the template); separate drawing code for the full cards (the modes would drift apart).
+
+## 2026-12-05 Advanced toggle on the session setup (owner brief)
+- **`settings.set {advanced_setup}`**, persisted, **off by default**. The checkbox "Advanced" is at the top right of the setup screen, in the row under the top bar (right of the speaker button), and in Settings > Training.
+- **Off:** the protocol tile decides the engine. Cards show only the Sound and Sound settings chips; the engine is a read-only line ("Engine: Alpha up, all good channels": measure, trigger above = up / below = down, channels or "all good channels"). No Engine chip or dialog; an open Engine dialog closes when Advanced goes off. "Show all details" is hidden and has no effect (its stored value stays).
+- **On:** as before (stage 1c): Engine chip and dialog, "Show all details".
+- **UI only.** The rule "Show all details only inside Advanced" lives in core (`UserSettings::all_details_shown`). Commands, MCP and the CLI read and set every field (`engine_*`, `protocol.set`, `show_all_details`) whatever `advanced_setup` says; nothing is refused.
+- The setup screen had no protocol or engine switch other than the Engine chip, so "no switching when off" needed no further change; a protocol is still switched by going back to the tiles.
+- Rejected: refusing `engine_*` in commands when Advanced is off (the brief: MCP and the CLI set everything); clearing `show_all_details` when Advanced goes off (two settings, each remembered).

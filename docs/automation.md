@@ -327,8 +327,11 @@ Contract: [.ai/contracts/i18n.md](../.ai/contracts/i18n.md). Contract:
 
 "Stored only" means saved but without effect on a session yet; the `sentence`
 describes the saved setup. Edits are remembered per protocol until
-`layers.reset`. `settings.set {"show_all_details":true}` shows every setting
-on the cards instead of chips.
+`layers.reset`. `settings.set {"advanced_setup":true}` turns on the setup
+screen's Advanced mode (Engine chip and dialog, "Show all details"; off by
+default). `settings.set {"show_all_details":true}` then shows every setting
+on the cards instead of chips. Both only change the UI: commands set every
+field (`engine_*`, `protocol.set`) whatever they say.
 
 ### HR + SpO2 (optics)
 
