@@ -1,47 +1,36 @@
-# HANDOFF: "Advanced" toggle on the session setup
+# HANDOFF: merge feedback-compact into main, least-privilege CI permissions
 
-**Branch:** `feedback-compact` (local, not pushed).
-**Commits:** `908afd81` core setting, `69a49e4c` UI, then the docs commit with this file (`git log -1`). Earlier on this branch: stage 1c (`b3162b47`, `14ce28c6`, `e52ea218`, `3d82231d`).
+**Branch:** `main` (local, not pushed). `feedback-compact` is kept, unchanged at `6762b0cf`.
+**Commits:** merge `6376db5f` (`Merge branch 'feedback-compact'`, `--no-ff`), CI `bea83511`, then the docs commit with this file (`git log -1`).
 
 ## Goal
-An "Advanced" toggle on the protocol's session setup screen (owner brief, 2026-12-05). Off by default and persisted. Off: the protocol tile decides the engine, cards show only Sound and Sound settings chips, the engine is a read-only line, and "Show all details" is hidden and has no effect. On: everything as in stage 1c (Engine chip and dialog, "Show all details"). MCP and CLI read and set everything either way, including the toggle.
+Owner-approved housekeeping (2026-12-05), not GUI work:
+1. Merge the local `feedback-compact` branch (stage 1c compact setup plus the "Advanced" toggle) into local `main`.
+2. Add explicit least-privilege `permissions:` to the workflows that had none, so code scanning stops flagging them.
 
 ## Done
-- **Core** (`nf-core/src/settings.rs`): `UserSettings.advanced_setup` (persisted in the settings doc, `serde(default)` so old docs load as off), `SettingsPatch.advanced_setup`, `UserSettings::all_details_shown()` (= Advanced and Show all details). The settings tests moved to `settings/tests.rs`, because the file went past 400 lines.
-- **UI:** an "Advanced" checkbox at the top right of the setup screen (the row under the top bar, right of the speaker button) and in Settings > Training. `Part::chips` hides the Engine chip outside Advanced. `layer_text::engine_line` builds the read-only line ("Engine: Alpha up, all good channels"). The layer dialog closes an Engine dialog when Advanced goes off, and "Show all details" is shown and applied only inside Advanced. en/de strings.
-- **Tests:** a core unit test (default, effect, persistence, old docs); MCP tests (both settings persist; `engine_*`, `layers.add` and `protocol.set` work with Advanced off and Show all details on); the CLI batch sets and reads `advanced_setup`; UI tests (default mode with the line, no chip and no Show all; the toggle at the top right; one click = one command; Show all ignored outside Advanced; the dialog closes; the engine line in en/de). The existing stage 1c UI tests now turn Advanced on first.
-- **Docs:** `decisions.md` 2026-12-05, `devlog.md`, `automation.md` (Session layers), `ui-structure.md`.
+- Pre-checks: the tracked tree was clean (only the untracked `.devcontainer-bcachefs/`, which stays untracked). Local `main` = `origin/main` = `60772392`. `main` was an ancestor of `feedback-compact`. No fetch was needed.
+- Merged with `git merge --no-ff feedback-compact` and got no conflicts: 32 files, +2980/−889.
+- Added a workflow-level `permissions: contents: read` block (in the style of `release.yml`/`codeql.yml`) to `android.yml`, `_android-apk.yml`, `repro-android.yml` and `rust-ci.yml`. No other workflow and no job steps changed.
 
 ## Decisions
-See `docs/decisions.md`, 2026-12-05.
-- The toggle is UI only. Commands never refuse `engine_*` or `protocol.set` because of it.
-- `show_all_details` keeps its stored value when Advanced goes off; it is just not applied.
-- The engine line is: measure, up/down (trigger above/below), and the channel names or "all good channels". The brief's example "both channels" has no data behind it, so the line names the channels instead.
-- The setup screen had no protocol or engine switch other than the Engine chip, so nothing else needed hiding. A protocol is still changed by going back to the tiles, in both modes.
+- No job got more than `contents: read`. Every job only checks out, builds, runs cargo-deny, and uploads or downloads Actions artifacts. The artifact actions use the Actions runtime token, not `GITHUB_TOKEN` scopes.
+- `_android-apk.yml` (reusable) declares `contents: read`. Both of its callers grant at least that: `release.yml` at the workflow level and `repro-android.yml` now. The release upload in `release.yml` stays in its own `contents: write` jobs, which this change did not touch.
+- The CodeQL false positives (#1, #11–15) were left alone, as briefed.
 
 ## Open questions
-- There are now two "Advanced" labels: the setup toggle, and the collapsible section inside the Engine dialog (smoothing, baseline). Rename the dialog section (e.g. "More")?
-- The brief says "protocol switching allowed" when Advanced is on. The setup screen never had a protocol switch (Back leads to the tiles). Should Advanced add one?
-- Carried over from stage 1c: a tension measure, the threshold for AI drowsiness, whether a later edit of a custom protocol should change its remembered stack, `rfd`.
+- From the previous session (Advanced toggle): rename the "Advanced" section inside the Engine dialog? Should Advanced add a protocol switch on the setup screen? Carried over from stage 1c: a tension measure, the threshold for AI drowsiness, remembered stack vs a later custom-protocol edit, `rfd`.
+- Push: local `main` is ahead of `origin/main` (the feedback-compact commits, the merge, the CI commit and this docs commit). Pushing is the owner's call.
 
 ## Verify
-Run on 2026-12-05 on the code at `69a49e4c`; all passed (408 workspace tests, 126 app tests, layers 18 crates ok, wasm ok).
+Run on 2026-12-05 at `bea83511`:
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --exclude neurofeed-egui -- -D warnings
-CARGO_TARGET_DIR=target/egui cargo clippy -p neurofeed-egui --no-default-features --all-targets -- -D warnings -A dead_code
-cargo test --workspace --exclude neurofeed-egui
-CARGO_TARGET_DIR=target/egui RUSTFLAGS="-A dead_code" cargo test -p neurofeed-egui --no-default-features
-cargo xtask layers
-cargo xtask wasm
+git log --oneline -3 main          # bea83511 ci, 6376db5f merge, ...
+uv run --no-project --with pyyaml python -I -c 'import yaml; [print(f, yaml.safe_load(open(".github/workflows/"+f))["permissions"]) for f in ["android.yml","_android-apk.yml","repro-android.yml","rust-ci.yml"]]'
+cargo check --workspace            # passed
 ```
-
-Not checked:
-- **Screenshots** (AGENTS.md rule 6): there is no display here. The tests check text, positions and clicks, not the look.
-- The app with default features (native audio) and `cargo deny check`. No dependencies were added.
-- `views/settings.rs` (app) was already 532 lines and grew by 4; it was not split.
+Not run: clippy, tests, wasm and `actionlint` (not installed). The merged code was fully gated on `feedback-compact` at `69a49e4c` (see the devlog). The merge had no conflicts, so `main` has the same tree plus the workflow edits. The workflows themselves only get checked once they run on GitHub after a push.
 
 ## Next step
-1. Take screenshots of the setup screen in both modes, at phone and desktop width.
-2. Answer the open questions above.
-3. Stage 2: wire `EngineSettings` and `ChimeSettings` into the engine and mixer.
+1. The owner pushes `main` when ready, then checks that rust-ci, android and (manually) repro-android still pass with the read-only token.
+2. Continue GUI work on `main` (no new feature branch): screenshots of the setup screen in both modes, then the open questions, then stage 2 (wire `EngineSettings` and `ChimeSettings` into the engine and mixer).
