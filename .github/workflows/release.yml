@@ -97,7 +97,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain set via with:
         with: { toolchain: "${{ env.RUST_VERSION }}" }
       - run: scripts/package-linux.sh --version "${{ needs.meta.outputs.version }}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: release-linux, path: "dist/*", if-no-files-found: error }
 
   flatpak:
@@ -124,7 +124,7 @@ jobs:
           manifest-path: flatpak/org.windwerfer.neurofeed.yml
           cache-key: flatpak-neurofeed-25.08-${{ hashFiles('Cargo.lock') }}
           upload-artifact: false
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: release-flatpak, path: "*.flatpak", if-no-files-found: error }
 
   windows:
@@ -144,7 +144,7 @@ jobs:
       - name: Upload unsigned exe
         id: unsigned
         if: ${{ env.SIGNPATH_ENABLED == 'true' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with: { name: windows-unsigned, path: target/windows-unsigned/neurofeed.exe, if-no-files-found: error }
       - name: Sign with SignPath
         if: ${{ env.SIGNPATH_ENABLED == 'true' }}
@@ -185,7 +185,7 @@ jobs:
       - name: Upload unsigned MSI
         id: msi-unsigned
         if: ${{ env.SIGNPATH_ENABLED == 'true' && vars.SIGNPATH_MSI_ARTIFACT_CONFIG_SLUG != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with: { name: windows-msi-unsigned, path: "target/windows-msi-unsigned/*.msi", if-no-files-found: error }
       - name: Sign MSI with SignPath
         if: ${{ env.SIGNPATH_ENABLED == 'true' && vars.SIGNPATH_MSI_ARTIFACT_CONFIG_SLUG != '' }}
@@ -204,7 +204,7 @@ jobs:
         run: |
           $dir = if (Test-Path target/windows-msi-signed) { 'target/windows-msi-signed' } else { 'target/windows-msi-unsigned' }
           Copy-Item "$dir/*.msi" dist/
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: release-windows, path: "dist/*", if-no-files-found: error }
 
   macos:
@@ -219,7 +219,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain set via with:
         with: { toolchain: "${{ env.RUST_VERSION }}", targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
       - run: scripts/package-macos.sh --version "${{ needs.meta.outputs.version }}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: release-macos, path: "dist/*", if-no-files-found: error }
 
   web:
@@ -234,7 +234,7 @@ jobs:
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with: { tool: trunk@0.22.1 }
       - run: scripts/package-web.sh --version "${{ needs.meta.outputs.version }}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: release-web, path: "dist/*", if-no-files-found: error }
 
   # There is no matrix, so strategy.fail-fast does not apply; platform jobs already

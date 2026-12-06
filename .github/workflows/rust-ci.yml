@@ -61,7 +61,7 @@ jobs:
       # Trunk.toml; wasm-bindgen-cli is picked from Cargo.lock by trunk.
       - run: trunk build --release
         working-directory: apps/neurofeed-egui
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: neurofeed-web
           path: apps/neurofeed-egui/dist/
